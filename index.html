@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>منصة الروبوتات الذكية للتسوق</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --card: #131b2e;
+    --border: #1e293b;
+    --primary: #3b82f6;
+    --accent: #10b981;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 0; }
+  
+  /* الشريط العلوي (Navbar) */
+  header {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 15px 30px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .logo { font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+  .logo span { color: var(--primary); }
+  .wallet {
+    background: rgba(59, 130, 246, 0.15); border: 1px solid var(--primary);
+    padding: 8px 16px; border-radius: 20px; font-weight: bold; color: #60a5fa;
+  }
+
+  /* الحاوية الرئيسية */
+  .container {
+    max-width: 950px; margin: 30px auto; padding: 0 20px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 25px;
+  }
+  @media (max-width: 768px) { .container { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  h2 { margin-top: 0; font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+
+  /* حقول الإدخال */
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: white; font-size: 14px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--primary); }
+
+  /* رفع الصورة */
+  .upload-box {
+    border: 2px dashed var(--border); border-radius: 10px; padding: 15px;
+    text-align: center; cursor: pointer; background: var(--bg); transition: 0.2s;
+  }
+  .upload-box:hover { border-color: var(--primary); }
+  #preview-img { max-width: 100%; max-height: 140px; border-radius: 8px; display: none; margin: 10px auto 0; }
+
+  /* الأزرار */
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 18px; transition: 0.2s;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-copy { background: var(--accent); color: white; margin-top: 10px; }
+  .btn-copy:hover { background: #059669; }
+
+  /* شاشة حالة الروبوت */
+  .terminal {
+    background: #05080f; border: 1px solid var(--border); border-radius: 10px;
+    padding: 15px; font-family: monospace; font-size: 13px; color: #34d399;
+    min-height: 110px; line-height: 1.6;
+  }
+  .product-card {
+    display: none; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; margin-top: 15px; align-items: center; gap: 15px;
+  }
+  .product-card img { width: 65px; height: 65px; object-fit: cover; border-radius: 8px; }
+  .result-box { display: none; margin-top: 15px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🤖 <span>AutoBot</span> Store</div>
+  <div class="wallet">رصيد النقاط: <span id="score">250</span> 🪙</div>
+</header>
+
+<div class="container">
+  <!-- القسم الأيمن: إعدادات الطلب -->
+  <div class="panel">
+    <h2>📦 تجهيز مهمة الروبوت</h2>
+    
+    <label>اسم المنتج المطلوب:</label>
+    <input type="text" id="prod-name" placeholder="مثال: سماعة قيمنق محيطية">
+
+    <label>السعر المستهدف ($):</label>
+    <input type="number" id="prod-price" placeholder="مثال: 45">
+
+    <label>صورة المنتج المرجعية:</label>
+    <div class="upload-box" onclick="document.getElementById('prod-img').click()">
+      <span>📸 اضغط هنا لاختيار صورة من جهازك</span>
+      <input type="file" id="prod-img" accept="image/*" style="display:none" onchange="previewImage(event)">
+      <img id="preview-img" alt="معاينة المنتج">
+    </div>
+
+    <button class="btn btn-primary" onclick="runBot()">🚀 إطلاق الروبوت للشراء</button>
+  </div>
+
+  <!-- القسم الأيسر: غرفة العمليات والتسليم -->
+  <div class="panel">
+    <h2>⚡ غرفة عمليات الروبوت</h2>
+    
+    <div class="terminal" id="terminal">
+      > النظام جاهز... بانتظار إرسال بيانات المنتج.
+    </div>
+
+    <!-- بطاقة معاينة المنتج بعد الشراء -->
+    <div class="product-card" id="summary-card">
+      <img id="card-img" src="" alt="صورة المنتج">
+      <div>
+        <div id="card-title" style="font-weight: bold; font-size: 15px;"></div>
+        <div id="card-price" style="color: #60a5fa; font-size: 13px; margin-top: 4px;"></div>
+      </div>
+    </div>
+
+    <!-- صندوق تسليم الحساب القابل للكتابة والنسخ -->
+    <div class="result-box" id="result-box">
+      <label>📄 بيانات تسليم الحساب (قابلة للتعديل والنسخ):</label>
+      <textarea id="delivery-text" rows="5"></textarea>
+      <button class="btn btn-copy" id="copy-btn" onclick="copyDelivery()">📋 نسخ النص بالكامل</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let score = 250;
+  let uploadedImgSrc = "https://placeholder.com";
+
+  function previewImage(event) {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        uploadedImgSrc = e.target.result;
+        const img = document.getElementById('preview-img');
+        img.src = uploadedImgSrc;
+        img.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function runBot() {
+    const name = document.getElementById('prod-name').value.trim();
+    const price = document.getElementById('prod-price').value.trim();
+
+    if (!name || !price) {
+      alert("الرجاء كتابة اسم المنتج وتحديد السعر أولاً!");
+      return;
+    }
+
+    const term = document.getElementById('terminal');
+    const card = document.getElementById('summary-card');
+    const resBox = document.getElementById('result-box');
+
+    card.style.display = 'none';
+    resBox.style.display = 'none';
+
+    term.innerHTML = `> جاري تشغيل الروبوت #04...<br>> البحث عن "${name}" بسعر ${price}$...`;
+
+    setTimeout(() => {
+      term.innerHTML += `<br>> تم العثور على المنتج ومطابقة الصورة بنجاح!`;
+    }, 1200);
+
+    setTimeout(() => {
+      term.innerHTML += `<br>> جاري إتمام عملية الشراء وتوليد النقاط...`;
+    }, 2400);
+
+    setTimeout(() => {
+      const earnedPoints = Math.max(10, Math.floor(Number(price) * 1.5));
+      score += earnedPoints;
+      document.getElementById('score').innerText = score;
+
+      term.innerHTML += `<br><span style="color:#38bdf8">> ✅ اكتملت العملية! تم تسليم الحساب بالأسفل.</span>`;
+
+      document.getElementById('card-img').src = uploadedImgSrc;
+      document.getElementById('card-title').innerText = name;
+      document.getElementById('card-price').innerText = `السعر المدفوع: ${price}$ | الربح: +${earnedPoints} نقطة`;
+      card.style.display = 'flex';
+
+      const orderId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
+      document.getElementById('delivery-text').value = 
+        `=== إيصال تسليم الروبوت ===\n` +
+        `المنتج: ${name}\n` +
+        `السعر المحدد: ${price}$\n` +
+        `النقاط المكتسبة: +${earnedPoints} نقطة\n` +
+        `كود الحساب / التتبع: ${orderId}`;
+
+      resBox.style.display = 'block';
+    }, 3600);
+  }
+
+  function copyDelivery() {
+    const textArea = document.getElementById('delivery-text');
+    textArea.select();
+    navigator.clipboard.writeText(textArea.value);
+    const btn = document.getElementById('copy-btn');
+    btn.innerText = "✔️ تم النسخ بنجاح!";
+    setTimeout(() => { btn.innerText = "📋 نسخ النص بالكامل"; }, 2000);
+  }
+</script>
+
+</body>
+</html>
